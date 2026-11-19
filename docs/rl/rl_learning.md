@@ -44,7 +44,7 @@ This repository is for reinforment learning and implementation
 
 ---
 
-## Self-learning Courses:
+## Self-learning Coursr Before:
 
 - [UCL Course on RL-AlphaGo项目负责人David Silver](https://www.davidsilver.uk/teaching/) 
 - [强化学习的数学原理](https://www.bilibili.com/video/BV1sd4y167NS/?p=8&spm_id_from=pageDriver&vd_source=b3d4057adb36b9b243dc8d7a6fc41295)
