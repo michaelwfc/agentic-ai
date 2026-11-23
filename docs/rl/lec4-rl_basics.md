@@ -126,22 +126,78 @@ We introduce two additional elements:
 
 #### Model
 
-##### State transition probability
+These are three different sources of stochasticity in Reinforcement Learning:
+1. Stochastic policy — randomness in action selection.
+2. Stochastic MDP — randomness in state transitions.
+3. Stochastic reward — randomness in reward generation.
+
+##### **State transition probability**
+
+The environment determines what happens next. Is the outcome random?
+
+**Stochastic MDP — randomness in state transitions.**
+
 The transition model becomes :
 
 \[ p(s_{t+1}\mid s_t,a_t) \]
 
 The agent selects an action, and the environment responds with a new state.
 
-##### Reward transition probability: 
+##### **Reward transition probability**
+
+The environment evaluates the outcome. Is the feedback random?
+
+
+- Deterministic reward
+  A deterministic reward function can be written as:
+\[
+r_t=R(s_t,a_t,s_{t+1})
+\]
+For a given state, action, and next state, the reward is fixed.
+
+- Stochastic Rewards
+But in some environments, rewards are random. We can model this using a reward distribution:
+\[
+\boxed{
+R(r|s,a,s')
+}
+\]
+
+
+The reward function describes the immediate feedback received by the agent.
+
 at state s, taking action a, the probability to get reward 
 \[ p(r | s, a) \]
+Stochastic reward — randomness in reward generation.
 
 
-[Using a Deep Neural Network to Play Flappy Bird via Reinforcement Learning | by Nathan Bailey | Medium](https://images.openai.com/static-rsc-4/lOD-tQW-btMzE_NT7NwbDWEIssaSUo2QfMgBEKUwZT79bAt-WusyYqUE_0-xiinSrx6n3l65x1ippymeD1ZBCZgLz8XCS98OTNSpWG2UzjX2tBqZlPaLknAEWFIpQgOIV16DkVu6E9_wjpnf9QkOlIcHH6oucIxyYn8u9NHRzBA?purpose=inline)
+**Example:**
+Imagine a robot completing a delivery.
+
+Even if it reaches the same destination using the same route:
+- It might receive a reward of 100.
+- It might receive a reward of 90.
+- It might receive a reward of 110.
+Perhaps the reward depends on a randomly generated delivery bonus.
+
+This is stochastic reward.
+
+**An important subtlety**:Reward randomness and transition randomness are independent concepts.
+
+An MDP can have:
+- Deterministic transitions + deterministic rewards.
+- Stochastic transitions + deterministic rewards.
+- Deterministic transitions + stochastic rewards.
+- Stochastic transitions + stochastic rewards.
+There is no requirement that they must be stochastic together.
 
 
-#### Policy
+----
+
+
+##### **Policy**
+
+The agent decides what to do. Is its decision random?
 
 A policy tells the agent which actions to take at each state.
 The agent's decision-making strategy is called a policy:
@@ -157,12 +213,98 @@ Here:
 - \(s_t\): Current state.
 
 
-A policy can be deterministic or stochastic.
+A policy can be 
+- **deterministic**: 
+  A deterministic policy always selects the same action for a given state.
+  Output: One specific action
+- **stochastic**: randomness in action selection.
+  - the policy can select different actions when given the same state.
+  - Outpu: 	Probability distribution over actions. For a stochastic policy, it specifies the probability distribution over possible actions given the current state.
 
-For a stochastic policy, it specifies the probability distribution over possible actions given the current state.
+
+**Why do we need a stochastic policy in the first place? Why not always choose the action with the highest probability?**
+
+There are two important reasons.
+
+**Reason 1: Exploration**
+
+Suppose the actor outputs:
+
+\[
+\pi_\theta(a|s)=
+\begin{cases}
+0.9 & a=\text{Left}\\
+0.1 & a=\text{Right}
+\end{cases}
+\]
+
+If we always choose the action with the highest probability, we always choose Left.
+
+We might never discover that Right produces a much higher long-term reward.
+
+Sampling allows the agent to explore actions that currently have lower probabilities.
+
+**Reason 2: Differentiable policy optimization**
+
+Policy Gradient uses:
+
+\[
+\boxed{
+\nabla_\theta J(\theta)
+=
+\mathbb E_{s,a\sim\pi_\theta}
+\left[
+\nabla_\theta\log\pi_\theta(a|s)
+A^\pi(s,a)
+\right]
+}
+\]
+
+This equation assumes that the policy defines a probability distribution over actions.
+
+The gradient adjusts the probability of actions:
+
+- Positive advantage → increase action probability.
+- Negative advantage → decrease action probability.
+
+This gives us a direct way to optimize a policy using gradient descent/ascent.
+
+**Connection to SAC and PPO**
+
+This distinction also helps explain why different algorithms use different policy representations.
+
+| Algorithm | Policy             |
+| --------- | ------------------ |
+| REINFORCE | Stochastic         |
+| A2C / A3C | Stochastic         |
+| PPO       | Usually stochastic |
+| SAC       | Stochastic         |
+| DDPG      | Deterministic      |
+| TD3       | Deterministic      |
+
+For continuous control:
+
+- PPO and SAC commonly use Gaussian policies.
+- DDPG and TD3 use deterministic actor networks, with exploration noise added during data collection.
+
+An interesting point: a deterministic policy can still operate in a stochastic MDP. The environment can remain random even when the agent always chooses the same action for a given state.
+
+----
+
+**Compare the Three Types of Stochasticity**
+
+This is the most important table to remember.
+
+| Concept               | What is random?  | Mathematical representation | Controlled by |
+| --------------------- | ---------------- | --------------------------- | ------------- |
+| Stochastic policy     | Action selection | \(\pi(a\|s)\)             | Agent         |
+| Stochastic transition | Next state       | \(P(s'\|s,a)\)            | Environment   |
+| Stochastic reward     | Immediate reward | \(R(r\|s,a,s')\)          | Environment   |
 
 
-#### Markov property: 
+
+
+#### **Markov property**: 
 
 Q: Can we turn a Markov decision process into a Markov chain?
 
@@ -182,9 +324,11 @@ Important insight:
 
 An MDP can be transformed into a Markov Chain by combining the state and action into a joint state representation.
 
-The transition probability becomes:
+An MDP defines **The transition probability** becomes:
 
 \[ \begin{aligned} &P((s_{t+1},a_{t+1})\mid(s_t,a_t))\ &=P(s_{t+1}\mid s_t,a_t) \pi_\theta(a_{t+1}\mid s_{t+1}) \end{aligned} \]
+
+This describes the probability of reaching the next state given the current state and action.
 
 This transformation is important because it allows us to analyze RL using Markov Chain theory and linear algebra.
 
@@ -252,15 +396,32 @@ Trajectory : A trajectory is a state-action-reward chain.
 
 ![image](../../images/rl/policy-concept.png)
 
+
+Suppose an agent interacts with an environment for \(H\) time steps.
+
+At each time step:
+1. Current environment state，the agent observes the current state \(s_t\)
+2. The agent selects an action \(a_t\)： Sampled from policy \(\pi_\theta(a_t|s_t)\)
+3. The environment transitions to the next state \(s_{t+1}\)： Generated by transition probability \(p(s_{t+1}|s_t,a_t)\)
+
 A trajectory represents one complete sequence of interactions(states and actions) between the agent and environment.
 
 \[ \tau=(s_1,a_1,s_2,a_2,\ldots,s_H,a_H) \]
 
+We want to calculate:
+\[ p_\theta(\tau) = p_\theta(s_1,a_1,s_2,a_2,\ldots,s_H,a_H)\]
+
+In plain English:
+**What is the probability that the agent and environment generate exactly this sequence of states and actions?**
+
+
 The probability of generating a trajectory under policy \(\pi_\theta\) is:
 
-\[ \boxed{ p_\theta(\tau) = p(s_1) \prod_{t=1}^{H} \pi_\theta(a_t\mid s_t) p(s_{t+1}\mid s_t,a_t) } \]
+\[ \boxed{ p_\theta(\tau) = p_\theta(s_1,a_1,s_2,a_2,\ldots,s_H,a_H)  = p(s_1) \prod_{t=1}^{H} \pi_\theta(a_t\mid s_t) p(s_{t+1}\mid s_t,a_t) } \]
 
 Let's understand where this equation comes from.
+
+
 
 Using the probability chain rule:
 
@@ -274,13 +435,343 @@ We then apply:
 
 This produces the trajectory distribution.
 
-Why is this important?
+**Why is this important?**
 
-The policy parameters \(\theta\) determine the trajectory distribution.
-
-Changing the policy changes the probability of visiting different states and taking different actions.
+- The policy parameters \(\theta\) determine the trajectory distribution.
+- Changing the policy changes the probability of visiting different states and taking different actions.
 
 This is the foundation of policy optimization.
+
+#### Derivation
+**Step 1: Apply the probability chain rule**
+The most important mathematical foundation here is the chain rule of probability.
+
+For any three random variables \(A,B,C\):
+\[ p(A,B,C)  =  p(A)p(B|A)p(C|A,B)\]
+
+For four random variables:
+\[p(A,B,C,D)=p(A)p(B|A)p(C|A,B)p(D|A,B,C)\]
+
+The general rule is:
+\[
+\boxed{p(X_1,\ldots,X_n)=p(X_1)\prod_{i=2}^{n}p(X_i|X_1,\ldots,X_{i-1})}
+\]
+
+Notice something important:
+
+The chain rule does not require the Markov property.
+
+It is a general probability identity. Each variable is conditioned on all preceding variables.
+
+Now apply it to our trajectory.
+
+For simplicity, let's use \(H=2\):
+\[
+\tau=(s_1,a_1,s_2,a_2,s_3)
+\]
+
+Applying the chain rule:
+\[
+\begin{aligned}
+p_\theta(\tau)
+={}&p(s_1)\\
+&\cdot p_\theta(a_1|s_1)\\
+&\cdot p_\theta(s_2|s_1,a_1)\\
+&\cdot p_\theta(a_2|s_1,a_1,s_2)\\
+&\cdot p_\theta(s_3|s_1,a_1,s_2,a_2)
+\end{aligned}
+\]
+
+This is simply the chain rule. We haven't made any RL-specific assumptions yet.
+
+Notice that some conditional probabilities depend on the entire history.
+
+For example:
+\[
+p_\theta(a_2|s_1,a_1,s_2)
+\]
+
+This represents the probability of selecting action \(a_2\), given everything that happened previously.
+
+But in a standard Markov policy, we can simplify this.
+
+
+**Step 2: Apply the policy definition**
+
+What determines the agent's action?
+
+**The policy!**
+
+A stochastic policy is defined as:
+\[
+\boxed{\pi_\theta(a_t|s_t)=p_\theta(a_t|s_t)}
+\]
+
+It specifies the probability of selecting action \(a_t\) when the agent is in state \(s_t\).
+
+For our example:
+\[
+p_\theta(a_1|s_1)=\pi_\theta(a_1|s_1)
+\]
+
+And:
+\[
+p_\theta(a_2|s_1,a_1,s_2)=\pi_\theta(a_2|s_2)
+\]
+
+The second equality assumes a **Markov policy: the action distribution depends only on the current state, not the entire history.**
+
+Why can we do this?
+
+Because the policy is designed to make decisions based on the current state:
+\[
+a_t\sim\pi_\theta(\cdot|s_t)
+\]
+
+Therefore, we can rewrite the previous equation:
+\[
+\begin{aligned}
+p_\theta(\tau)
+={}&p(s_1)\\
+&\cdot\pi_\theta(a_1|s_1)\\
+&\cdot p_\theta(s_2|s_1,a_1)\\
+&\cdot\pi_\theta(a_2|s_2)\\
+&\cdot p_\theta(s_3|s_1,a_1,s_2,a_2)
+\end{aligned}
+\]
+
+We have simplified the action probabilities, but the transition probabilities still depend on the entire history.
+
+Let's simplify those next.
+
+
+**Step 3: Apply the Markov property**
+Recall the **Markov property**:
+Given the current state, the future state distribution does not depend on the previous history.
+
+Mathematically:
+\[
+\boxed{p(s_{t+1}|s_1,a_1,\ldots,s_t,a_t)=p(s_{t+1}|s_t,a_t)}
+\]
+
+Why is this reasonable?
+
+In an MDP, the current state is assumed to contain all the information needed to determine the distribution of the next state, given the selected action.
+
+For our example:
+\[
+p_\theta(s_2|s_1,a_1)=p(s_2|s_1,a_1)
+\]
+
+And:
+\[
+\begin{aligned}
+&p_\theta(s_3|s_1,a_1,s_2,a_2)\\
+&=p(s_3|s_2,a_2)
+\end{aligned}
+\]
+
+Notice that the environment transition probability is **written as \(p\), rather than \(p_\theta\)**.
+
+Why?
+
+Because the environment's transition dynamics are assumed to be **independent of the policy parameters \(\theta\)**.
+
+The agent chooses actions through its policy, but the environment determines the next state according to its own transition dynamics.
+
+Now our equation becomes:
+\[
+\begin{aligned}
+p_\theta(\tau)
+={}&p(s_1)\\
+&\cdot\pi_\theta(a_1|s_1)\\
+&\cdot p(s_2|s_1,a_1)\\
+&\cdot\pi_\theta(a_2|s_2)\\
+&\cdot p(s_3|s_2,a_2)
+\end{aligned}
+\]
+
+We have reached the desired structure!
+
+**Step 4: Generalize to H time steps**
+Let's look at the pattern.
+
+For \(H=2\):
+\[
+\begin{aligned}
+p_\theta(\tau)
+={}&p(s_1)\\
+&\cdot\pi_\theta(a_1|s_1)p(s_2|s_1,a_1)\\
+&\cdot\pi_\theta(a_2|s_2)p(s_3|s_2,a_2)
+\end{aligned}
+\]
+
+For \(H=3\):
+\[
+\begin{aligned}
+p_\theta(\tau)
+={}&p(s_1)\\
+&\cdot\pi_\theta(a_1|s_1)p(s_2|s_1,a_1)\\
+&\cdot\pi_\theta(a_2|s_2)p(s_3|s_2,a_2)\\
+&\cdot\pi_\theta(a_3|s_3)p(s_4|s_3,a_3)
+\end{aligned}
+\]
+
+We can identify the repeated pattern:
+\[
+\pi_\theta(a_t|s_t)p(s_{t+1}|s_t,a_t)
+\]
+
+There is one such pair for every time step.
+
+Therefore, using product notation:
+\[
+\boxed{p_\theta(\tau)=p(s_1)\prod_{t=1}^{H}\pi_\theta(a_t|s_t)p(s_{t+1}|s_t,a_t)}
+\]
+
+This is the trajectory probability distribution.
+
+**Understand the equation component by component**
+
+Let's break down the final equation:
+\[
+p_\theta(\tau)= \
+\underbrace{p(s_1)}_{\text{Initial state}}
+\prod_{t=1}^{H}
+\underbrace{\pi_\theta(a_t|s_t)}_{\text{Agent's policy}}
+\underbrace{p(s_{t+1}|s_t,a_t)}_{\text{Environment dynamics}}
+\]
+
+| Component	| Meaning	| Depends on \(\theta\)?|
+|-----------|---------|-----------------------|
+|\(p(s_1)\)	|Initial state distribution	Usually | no |
+|\(\pi_\theta(a_t \mid s_t)\)	|Probability of selecting action	| Yes |
+|\(p(s_{t+1} \mid s_t,a_t)\)	|Probability of next state	| No |
+
+This table reveals something fundamental.
+
+**The policy parameters \(\theta\) influence the trajectory probability through the action-selection probabilities.**
+
+But there is an indirect effect worth understanding:
+
+Changing the policy changes which actions are selected, which changes which states the agent visits, which in turn changes future action-selection probabilities.
+
+This is why optimizing a policy can change the entire trajectory distribution, not just the probability of an individual action.
+
+**Important notation clarification: \(s_H\) versus \(s_{H+1}\)**
+
+There is a small inconsistency in your original notation.
+
+You wrote:
+\[
+\tau=(s_1,a_1,\ldots,s_H,a_H)
+\]
+
+But your probability equation includes:
+\[
+p(s_{H+1}|s_H,a_H)
+\]
+
+If we execute \(H\) actions, the environment produces \(H+1\) states.
+
+Therefore, the mathematically consistent definition is:
+\[
+\boxed{ \
+\tau=(s_1,a_1,s_2,a_2,\ldots,s_H,a_H,s_{H+1})
+}
+\]
+
+And:
+\[
+\boxed{ p_\theta(\tau) =\
+p(s_1) \
+\prod_{t=1}^{H}
+\pi_\theta(a_t|s_t)
+p(s_{t+1}|s_t,a_t)
+}
+\]
+
+Alternatively, if we define a trajectory that ends immediately after action \(a_H\), without including the resulting state \(s_{H+1}\), its probability is:
+\[
+p_\theta(s_1,a_1,\ldots,s_H,a_H) \
+= \
+p(s_1)
+\prod_{t=1}^{H-1}
+\pi_\theta(a_t|s_t)
+p(s_{t+1}|s_t,a_t)
+\cdot
+\pi_\theta(a_H|s_H)
+\]
+
+Both conventions are valid. Just be consistent about whether the terminal state is included.
+
+
+**Why this derivation is important for Policy Gradients**
+
+Now we can see why the lecture derives this equation before introducing the log-derivative trick.
+
+Starting from:
+\[
+p_\theta(\tau) \
+= \
+p(s_1)
+\prod_{t=1}^{H}
+\pi_\theta(a_t|s_t)
+p(s_{t+1}|s_t,a_t)
+\]
+
+Take the logarithm:
+\[
+\begin{aligned}
+\log p_\theta(\tau)
+={}&\log p(s_1)\\
+&+\sum_{t=1}^{H}\log\pi_\theta(a_t|s_t)\\
+&+\sum_{t=1}^{H}\log p(s_{t+1}|s_t,a_t)
+\end{aligned}
+\]
+
+Differentiate with respect to \(\theta\):
+\[
+\begin{aligned}
+\nabla_\theta\log p_\theta(\tau)
+={}&\underbrace{\nabla_\theta\log p(s_1)}_{0}\\
+&+\sum_{t=1}^{H}
+\nabla_\theta\log\pi_\theta(a_t|s_t)\\
+&+\underbrace{\sum_{t=1}^{H}
+\nabla_\theta\log p(s_{t+1}|s_t,a_t)}_{0}
+\end{aligned}
+\]
+
+The initial-state distribution and environment dynamics do not depend on \(\theta\).
+
+Therefore:
+\[
+\boxed{ \
+\nabla_\theta\log p_\theta(\tau) \
+= \
+\sum_{t=1}^{H}
+\nabla_\theta\log\pi_\theta(a_t|s_t)
+}
+\]
+
+This is the crucial result that makes Policy Gradient practical.
+
+We do not need to differentiate through the environment!
+
+**We only need to differentiate through the policy network.**
+
+This is particularly powerful in model-free RL, where the environment dynamics may be unknown, non-differentiable, or implemented in an external simulator.
+
+
+
+
+My recommendation: Remember the derivation as three layers:
+1. Probability chain rule: Decompose the joint probability into conditional probabilities.
+2. Policy definition + Markov property: Simplify the conditional probabilities into policy probabilities and environment transition probabilities.
+3. Product notation: Express the repeated agent–environment interaction compactly.
+Once these three layers are clear, the subsequent derivation of REINFORCE becomes much more natural.
+
+
 
 ### 2.5 State and State-Action Marginals
 
@@ -290,8 +781,8 @@ These are called marginal distributions.
 
 #### State marginal:
 
-\[ p_\theta(s_t) = \sum_{a_{1:H},s_{1:t-1}, s_{t+1:H}} p(s_1)\prod_{t'=1}^{t-1}\pi_\theta(a_{t'}|s_{t'})p(s_{t'+1}) | s_{t'}, a_{t'}) \]
-\[  = \sum_{a_{1:t-1},s_{1:t-1}} p(s_1)\prod_{t'=1}^{t-1}\pi_\theta(a_{t'}|s_{t'})p(s_{t'+1}) | s_{t'}, a_{t'}) \]
+\[ p_\theta(s_t) = \sum_{a_{1:H},s_{1:t-1}, s_{t+1:H}} p(s_1)\prod_{t'=1}^{t-1}\pi_\theta(a_{t'}|s_{t'})p(s_{t'+1} | s_{t'}, a_{t'}) \]
+\[  = \sum_{a_{1:t-1},s_{1:t-1}} p(s_1)\prod_{t'=1}^{t-1}\pi_\theta(a_{t'}|s_{t'})p(s_{t'+1} | s_{t'}, a_{t'}) \]
 
 The state distribution at time \(t\) is determined by all previous states and actions.
 
@@ -321,7 +812,7 @@ This simplifies the mathematical representation of the RL objective.
 
 ### 3.1 Why optimize long-term reward?
 
-#### Reward function
+#### **Reward function**
 
 reward function,\(r(s_t, a_t) \) 
 - tell us which states and actions are better
@@ -362,10 +853,9 @@ Interpretation:
 
 - \(\theta\): Parameters of the policy.
 - \(\tau\): A sampled trajectory.
-- \(p_\theta(\tau)\): Probability of generating that trajectory.
 - \(R(\tau)\): Total trajectory reward.
 - \(\mathbb E\): Expected reward over possible trajectories.
-
+- \(p_\theta(\tau)\): Probability of generating that trajectory. \[ \boxed{ p_\theta(\tau) = p_\theta(s_1,a_1,s_2,a_2,\ldots,s_H,a_H)  = p(s_1) \prod_{t=1}^{H} \pi_\theta(a_t\mid s_t) p(s_{t+1}\mid s_t,a_t) } \]
 The goal is to find policy parameters that maximize expected total reward.
 
 #### Reward transition 
@@ -376,7 +866,7 @@ is the process of getting a reward after taking an action.
 we should always use \(p(r|s,a) \) instead of \(p(r|s,s') \) because we want to punish or encourage an action instead of the next state.
 
 
-#### Return (total rewards/cumulative rewards)
+#### **Return (total rewards/cumulative rewards)**
 
 The return of this trajectory is the sum of all the rewards collected along the trajectory
 
@@ -409,15 +899,14 @@ It represents the probability distribution over all possible state-action pairs 
 
 
 \[
-\boldsymbol{\mu_t}
-=
+\boldsymbol{\mu_t}=
 \begin{bmatrix}
-p(s_1=1,a_1=1) \
-p(s_1=1,a_1=2) \
-\vdots \
-p(s_2=1,a_2=1) \
-p(s_2=1,a_2=2) \
-\vdots \
+p(s_1=1,a_1=1) \\
+p(s_1=1,a_1=2) \\
+\vdots \\
+p(s_2=1,a_2=1) \\
+p(s_2=1,a_2=2) \\
+\vdots \\
 \end{bmatrix}
 \]
 
@@ -554,27 +1043,26 @@ This is particularly important for understanding policy optimization: changing t
 \boldsymbol{\vec r}
 =
 \begin{bmatrix}
-r(s_1=1,a_1=1) \
-r(s_1=1,a_1=2) \
-\vdots \
-r(s_2=1,a_2=1) \
-r(s_2=1,a_2=2) \
-\vdots \
+r(s_1=1,a_1=1) \\
+r(s_1=1,a_1=2) \\
+\vdots \\
+r(s_2=1,a_2=1) \\
+r(s_2=1,a_2=2) \\
+\vdots \\
 \end{bmatrix}
 \]
 
 
 
 
-\[ \begin{aligned} J(\theta) &= \mathbb E_{\tau\sim p_\theta(\tau)} \left[\sum_{t=1}^{H}r(s_t,a_t)\right]\ 
-&= \sum_{t=1}^{H} \mathbb E_{(s_t,a_t)\sim p_\theta} [r(s_t,a_t)]\
-&= \sum_{t=1}^{H} \sum_{s_t,a_t} p_\theta(s_t,a_t)r(s_t,a_t)\
-&= \sum_{t=1}^{H} \sum_i \mu_{t,i} r_i \ 
-&= \sum_{t=1}^{H}\mu_t^T\vec r \
-&= [\sum_{t=1}^{H}T_{\theta}^{t-1} \mu_1 ]^T \vec r \
-\end{aligned}\
-
-\]
+\[ \begin{aligned} 
+J(\theta) &= \mathbb E_{\tau\sim p_\theta(\tau)} \left[\sum_{t=1}^{H}r(s_t,a_t)\right]\\
+&= \sum_{t=1}^{H} \mathbb E_{(s_t,a_t)\sim p_\theta} [r(s_t,a_t)]\\
+&= \sum_{t=1}^{H} \sum_{s_t,a_t} p_\theta(s_t,a_t)r(s_t,a_t)\\
+&= \sum_{t=1}^{H} \sum_i \mu_{t,i} r_i \\
+&= \sum_{t=1}^{H}\mu_t^T\vec r \\
+&= [\sum_{t=1}^{H}T_{\theta}^{t-1} \mu_1 ]^T \vec r \\
+\end{aligned} \]
 
 
 This is one of the key mathematical insights in this lecture:
@@ -1157,11 +1645,79 @@ The value of a state is the expected Q-value of actions selected by the current 
 
 \[ V_\pi(s) = \mathbb E_\pi \left[ \sum_{k=0}^{\infty}\gamma^k r(s_{t+k},a_{t+k}) \mid s_t=s \right] \]
 
-In other words:
+**State-value function:**
 
-\[ V_\pi(s_{t+1}) = \mathbb E_\pi[G_{t+1}\mid s_{t+1}] \]
+\[ V_\pi(s_{t}) = \mathbb E_\pi[G_{t}\mid s_{t}] \]
 
-This means: **The value function&#x20;**\(V_\pi(s_{t+1})\)**&#x20;is the expected future return when we arrive at state&#x20;**\(s_{t+1}\)**&#x20;and subsequently follow policy&#x20;**\(\pi\)**.**
+This means: **The value function&#x20;**\(V_\pi(s_{t})\)**&#x20;is the expected future return when we arrive at state&#x20;**\(s_{t}\)**&#x20;and subsequently follow policy&#x20;**\(\pi\)**.**
+
+
+###### Value fucnction V(s) & Q-function Q(s,a) 
+
+- The fundamental mathematical difference between the state-value function \(V^\pi\) and the action-value function \(Q^\pi\) is **what we condition on** when calculating the expected return.
+
+- \(V^\pi\) evaluates **a state**, while \(Q^\pi\) evaluate**s a particular action taken in that state**.
+
+
+###### *Why is V(s) the expectation of Q(s,a)?**
+
+There is another relationship we need to derive.
+
+Recall:
+
+\[ V_\pi(s) = \mathbb E_\pi[G_t\mid s_t=s] \]
+
+When the agent is in state \(s\), it selects an action according to policy \(\pi(a\mid s)\).
+
+We can therefore condition on the action:
+
+\[ V_\pi(s) = \mathbb E_{a\sim\pi(\cdot\mid s)} \left[ \mathbb E_\pi[G_t\mid s_t=s,a_t=a] \right] \]
+
+But the inner expectation is exactly the definition of \(Q_\pi(s,a)\).
+
+Consequently:
+
+\[ \boxed{ V_\pi(s) = \mathbb E_{a\sim\pi(\cdot\mid s)} [Q_\pi(s,a)] } \]
+
+For discrete actions:
+
+\[ V_\pi(s) = \sum_a\pi(a\mid s)Q_\pi(s,a) \]
+
+This gives us the two fundamental relationships:
+
+\[ \boxed{ \begin{aligned} Q_\pi(s,a) &=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\ V_\pi(s) &=\mathbb E_{a\sim\pi}[Q_\pi(s,a)] \end{aligned} } \]
+
+######  A numerical example
+
+Suppose a robot is in state \(s\) and chooses action \(a\).
+
+- Immediate reward: \(r(s,a)=2\).
+- Discount factor: \(\gamma=0.9\).
+- The environment has two possible next states.
+
+| Next state | Transition probability | Value \(V_\pi(s')\) |
+| ---------- | ---------------------- | --------------------- |
+| \(s_1'\) | 0.7                    | 10                    |
+| \(s_2'\) | 0.3                    | 4                     |
+
+First, calculate the expected future value:
+
+\[ \begin{aligned} \mathbb E[V_\pi(s')] &=0.7(10)+0.3(4)\ &=7+1.2\ &=8.2 \end{aligned} \]
+
+Then calculate the Q-value:
+
+\[ \begin{aligned} Q_\pi(s,a) &=2+0.9(8.2)\ &=2+7.38\ &=\boxed{9.38} \end{aligned} \]
+
+**How the Q-value is constructed**
+
+- Immediate reward **2.00**
+- Expected future value **8.20**
+- Discounted future value **7.38**
+- **Q-value = 9.38**
+
+The Q-value is not simply the immediate reward. It also accounts for the expected quality of the states that the agent may reach.
+
+-----
 
 
 ##### The Law of Iterated Expectations
@@ -1274,6 +1830,8 @@ Why do we need all three?
 
 Because the general law of iterated expectations says that we first condition on the intermediate variable \(s_{t+1}\), while retaining the original conditions \(s_t,a_t\).
 
+----
+
 ##### The Markov property
 Now comes the Markov property.
 
@@ -1293,7 +1851,7 @@ Timeline of an MDP
 |Now the agent observes | \(s_{t+1}\) | |
 
 
-The important point is that, under a stationary Markov policy:
+The important point is that, under a **stationary Markov policy**:
 \[\pi(a_{t+1}\mid s_{t+1},\text{history})=\pi(a_{t+1}\mid s_{t+1})\]
 
 Once we know \(s_{t+1}\):
@@ -1326,7 +1884,7 @@ This is probably the most important distinction to remember.
 | -------------------------------------------------------- | --------------------------------------------------------------- |
 | \(\mathbb E_\pi[G_{t+1}\mid s_t,a_t]\)               | Expected future return after taking the current action          |
 | \(\mathbb E_\pi[G_{t+1}\mid s_{t+1}]\)              | Expected future return when the next state is already known     |
-| \(V^\pi(s_{t+1})\)                                    | A function representing that conditional expected future return |
+| \(V_\pi(s_{t+1})\)                                    | A function representing that conditional expected future return |
 | \(\mathbb E_{s_{t+1}\mid s_t,a_t}[V^\pi(s_{t+1})]\) | Average the next-state values over all possible next states     |
 
 Think of it as two levels of uncertainty:
@@ -1349,7 +1907,10 @@ First calculate expected future return for each next state, then average over po
 
 \[ \mathbb E_{s_{t+1}}[V^\pi(s_{t+1})] \]
 
-- 5. How this connects to the Bellman equation
+
+#### 4. Bellman expectation equation for the Q-function
+
+How this connects to the Bellman equation
 
 We can now return to the Q-function.
 
@@ -1361,9 +1922,29 @@ We have just proved that:
 
 \[ \mathbb E_\pi[G_{t+1}\mid s_t,a_t] = \mathbb E_{s_{t+1}\mid s_t,a_t} [V^\pi(s_{t+1})] \]
 
-Therefore:
 
-\[ \boxed{ Q^\pi(s,a) = r(s,a)+ \gamma\mathbb E_{s'\sim P(\cdot\mid s,a)} [V^\pi(s')] } \]
+Substitute the result from Step 3 into the expression from Step 2:
+
+\[ Q_\pi(s_t,a_t) = r(s_t,a_t) + \gamma \mathbb E_{s_{t+1}\sim P(\cdot\mid s_t,a_t)} [ V_\pi(s_{t+1}) ] \]
+
+Dropping the time subscripts gives the familiar Bellman expectation equation:
+
+Bellman expectation equation
+
+\[ \boxed{ Q_\pi(s,a) = r(s,a)+ \gamma\mathbb E_{s'\sim P(\cdot\mid s,a)} [V_\pi(s')] } \]
+
+where:
+
+\[ V_\pi(s') = \mathbb E_{a'\sim\pi(\cdot\mid s')} [Q_\pi(s',a')] \]
+
+
+
+**Interpretation:**
+
+**Q-value** :  **Immediate reward + discounted future value**
+
+\[ Q_\pi(s,a)=r(s,a)+\gamma\mathbb E[V_\pi(s')] \]
+
 
 This is the Bellman expectation equation.
 
@@ -1398,92 +1979,9 @@ The key is to distinguish **the value of a particular next state** from **the ex
 ----
 
 
-####  4. Put everything together
 
-Substitute the result from Step 3 into the expression from Step 2:
 
-\[ Q_\pi(s_t,a_t) = r(s_t,a_t) + \gamma \mathbb E_{s_{t+1}\sim P(\cdot\mid s_t,a_t)} [ V_\pi(s_{t+1}) ] \]
 
-Dropping the time subscripts gives the familiar Bellman expectation equation:
-
-Bellman expectation equation
-
-\[ \boxed{ Q_\pi(s,a) = r(s,a)+ \gamma\mathbb E_{s'\sim P(\cdot\mid s,a)} [V_\pi(s')] } \]
-
-**Interpretation:**
-
-**Q-value** :  **Immediate reward + discounted future value**
-
-\[ Q_\pi(s,a)=r(s,a)+\gamma\mathbb E[V_\pi(s')] \]
-
-This is the equation you asked about.
-
-####  5. Why is V(s) the expectation of Q(s,a)?
-
-There is another relationship we need to derive.
-
-Recall:
-
-\[ V_\pi(s) = \mathbb E_\pi[G_t\mid s_t=s] \]
-
-When the agent is in state \(s\), it selects an action according to policy \(\pi(a\mid s)\).
-
-We can therefore condition on the action:
-
-\[ V_\pi(s) = \mathbb E_{a\sim\pi(\cdot\mid s)} \left[ \mathbb E_\pi[G_t\mid s_t=s,a_t=a] \right] \]
-
-But the inner expectation is exactly the definition of \(Q_\pi(s,a)\).
-
-Consequently:
-
-\[ \boxed{ V_\pi(s) = \mathbb E_{a\sim\pi(\cdot\mid s)} [Q_\pi(s,a)] } \]
-
-For discrete actions:
-
-\[ V_\pi(s) = \sum_a\pi(a\mid s)Q_\pi(s,a) \]
-
-This gives us the two fundamental relationships:
-
-\[ \boxed{ \begin{aligned} Q_\pi(s,a) &=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\ V_\pi(s) &=\mathbb E_{a\sim\pi}[Q_\pi(s,a)] \end{aligned} } \]
-
-####  6. A numerical example
-
-Suppose a robot is in state \(s\) and chooses action \(a\).
-
-- Immediate reward: \(r(s,a)=2\).
-- Discount factor: \(\gamma=0.9\).
-- The environment has two possible next states.
-
-| Next state | Transition probability | Value \(V_\pi(s')\) |
-| ---------- | ---------------------- | --------------------- |
-| \(s_1'\) | 0.7                    | 10                    |
-| \(s_2'\) | 0.3                    | 4                     |
-
-First, calculate the expected future value:
-
-\[ \begin{aligned} \mathbb E[V_\pi(s')] &=0.7(10)+0.3(4)\ &=7+1.2\ &=8.2 \end{aligned} \]
-
-Then calculate the Q-value:
-
-\[ \begin{aligned} Q_\pi(s,a) &=2+0.9(8.2)\ &=2+7.38\ &=\boxed{9.38} \end{aligned} \]
-
-**How the Q-value is constructed**
-
-Immediate reward
-
-**2.00**
-
-Expected future value
-
-**8.20**
-
-Discounted future value
-
-**7.38**
-
-**Q-value = 9.38**
-
-The Q-value is not simply the immediate reward. It also accounts for the expected quality of the states that the agent may reach.
 
 
 
@@ -1518,18 +2016,6 @@ The mathematical progression is:
 
 
 
-#### 7. Bellman expectation equation for the Q-function
-
-There is one more important connection.
-
-The Q-function definition can be recursively decomposed:
-
-\[ \boxed{ Q_\pi(s,a) = r(s,a) + \gamma \mathbb E_{s'\sim P(\cdot\mid s,a)} \left[ V_\pi(s') \right] } \]
-
-where:
-
-\[ V_\pi(s') = \mathbb E_{a'\sim\pi(\cdot\mid s')} [Q_\pi(s',a')] \]
-
 Combining them:
 
 \[ \boxed{ Q_\pi(s,a) = r(s,a) + \gamma \mathbb E_{s',a'} [ Q_\pi(s',a') ] } \]
@@ -1553,7 +2039,7 @@ The Bellman equation is essentially this decomposition written in terms of condi
 
 
 
-####  8. One important distinction: Bellman expectation vs. Bellman optimality
+##### Bellman expectation vs. Bellman optimality
 
 You will encounter two similar-looking equations in RL.
 
@@ -1573,7 +2059,8 @@ This distinction is fundamental to understanding the difference between policy e
 ----
 
 
-### 7. The big picture: Why this derivation matters
+### The big picture: 
+#### Why this derivation matters
 
 Step 1 :  **Trajectory-level objective**
 
@@ -1625,7 +2112,7 @@ These are different ways of exploiting the same underlying idea.
 
 
 
-### 8. Check your understanding
+#### Check your understanding
 
 Consider this question:
 
@@ -1679,10 +2166,12 @@ The lecture introduces two important ideas.
 
 If we know the Q-function of the current policy, we can select the action with the highest Q-value:
 
-\[ \pi'(a\mid s)= \begin{cases} 1 & a=\arg\max_a Q_\pi(s,a)\ 0 & \text{otherwise} \end{cases} \]
+\[ \pi'(a\mid s)= \begin{cases} 1 & a=\arg\max_a Q_\pi(s,a) \\
+ 0 & \text{otherwise}  \\
+\end{cases} \]
 
-This produces a greedy policy that is at least as good as the original policy under the standard policy-improvement assumptions.
-and it does not matter what \(pi\) us
+- This produces a greedy policy that is at least as good as the original policy under the standard policy-improvement assumptions.
+- and it does not matter what \(pi\) us
 
 #### Idea 2: compute gradient to Increase the probability of better-than-average actions
 
@@ -1694,7 +2183,7 @@ Therefore, if:
 
 \[ Q_\pi(s,a)>V_\pi(s) \]
 
-then the action is better than average under the current policy.
+then the action is **better than average** under the current policy.
 
 We can improve the policy by increasing the probability of selecting that action.
 
@@ -2081,8 +2570,4 @@ The next natural step is to derive the Bellman Equation from the definitions of 
 
 Source: Uploaded CS 185/285 lecture, Reinforcement Learning Basics, Sergey Levine, UC Berkeley. This summary follows the lecture's formulations and scope.&#x20;
 
-lec-4[1].pdf
 
-lec-4[1].pdf
-
-lec-4[1].pdf
