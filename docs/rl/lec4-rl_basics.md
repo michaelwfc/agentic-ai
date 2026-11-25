@@ -302,6 +302,21 @@ This is the most important table to remember.
 | Stochastic reward     | Immediate reward | \(R(r\|s,a,s')\)          | Environment   |
 
 
+A useful mental model for RL: A trajectory can contain three separate stochastic sampling steps:
+\[
+\boxed{
+s_t
+\xrightarrow[\text{policy}]{a_t\sim\pi}
+a_t
+\xrightarrow[\text{environment}]{s_{t+1}\sim P}
+s_{t+1}
+\xrightarrow[\text{reward model}]{r_t\sim R}
+r_t
+}
+\]
+
+This separation will help you understand Actor-Critic, PPO, and SAC much more clearly.
+
 
 
 #### **Markov property**: 
@@ -1908,7 +1923,7 @@ First calculate expected future return for each next state, then average over po
 \[ \mathbb E_{s_{t+1}}[V^\pi(s_{t+1})] \]
 
 
-#### 4. Bellman expectation equation for the Q-function
+#### 4. **Bellman expectation equation for the Q-function**
 
 How this connects to the Bellman equation
 
@@ -1916,7 +1931,7 @@ We can now return to the Q-function.
 
 Starting with:
 
-\[ Q^\pi(s_t,a_t) = r(s_t,a_t) + \gamma\mathbb E_\pi[G_{t+1}\mid s_t,a_t] \]
+\[ Q_\pi(s_t,a_t) = r(s_t,a_t) + \gamma\mathbb E_\pi[G_{t+1}\mid s_t,a_t] \]
 
 We have just proved that:
 
@@ -1929,7 +1944,7 @@ Substitute the result from Step 3 into the expression from Step 2:
 
 Dropping the time subscripts gives the familiar Bellman expectation equation:
 
-Bellman expectation equation
+**Bellman expectation equation**
 
 \[ \boxed{ Q_\pi(s,a) = r(s,a)+ \gamma\mathbb E_{s'\sim P(\cdot\mid s,a)} [V_\pi(s')] } \]
 
@@ -1939,14 +1954,23 @@ where:
 
 
 
-**Interpretation:**
-
-**Q-value** :  **Immediate reward + discounted future value**
+**Interpretation:** **Q-value** =  **Immediate reward + discounted future value**
 
 \[ Q_\pi(s,a)=r(s,a)+\gamma\mathbb E[V_\pi(s')] \]
 
 
 This is the Bellman expectation equation.
+
+
+Notice what happens:
+- The policy distribution appears in \(V^\pi(s')\).
+- The transition distribution appears in the outer summation.
+- The reward is represented by its expected value \(r(s,a,s')\).
+The reward distribution is not explicitly visible because its expectation has already been calculated.
+
+This is why you may encounter RL explanations that explicitly discuss only policy and transition distributions.
+
+
 
 The derivation relies on two different mathematical ideas:
 
