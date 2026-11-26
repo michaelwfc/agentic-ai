@@ -321,23 +321,40 @@ This separation will help you understand Actor-Critic, PPO, and SAC much more cl
 
 #### **Markov property**: 
 
-Q: Can we turn a Markov decision process into a Markov chain?
+In an MDP, the transition dynamics satisfy the **Markov property**: **the next state depends only on the current state and action, not the full history.**
+which refers to the memoryless property of a stochastic process. 
 
-state -> (state, action)
-
-One key property of MDPs is the Markov property, which refers to the memoryless property of a stochastic process. Mathematically, it means 
+Mathematically, it means 
 
 \[ P(s_{t+1},a_{t+1}\mid s_t, a_t, s_{t-1}, a_{t-1}, \ldots,s_1, a_1) = P(s_{t+1},a_{t+1}\mid s_t, a_t) \]
 \[ P(r_{t+1}\mid s_t, a_t, s_{t-1}, a_{t-1}, \ldots,s_1, a_1) = P(r_{t+1}\mid s_t, a_t) \]
 
 That is, the next state or reward merely depends on the present state and action rather than the previous states or actions.
 
+Equivalently (conditional independence):
+
+\[ s_{t+1} independent (s_{1:t-1}, a_{1:t-1}) \mid (s_t, a_t)\]
+
+
 Markov property is important for deriving the fundamental Bellman equation of MDPs as shown in the next chapter.
 
 
+----
+
+#### **MDP & Markov Chain**
+
+Q: Can we turn a Markov decision process into a Markov chain?
+
+state -> (state, action)
+
+|            |  Markov Chain | MDP|
+|------------|---------------|-----|
+| actions    | None                           | \(a_t \sim \pi(a_t\mid s_t)\) |
+| transition |  \(p(s_{t+1}\mid s_t)\)    | \(p(s_{t+1}\mid s_t,a_t)\) |
+
 Important insight:
 
-An MDP can be transformed into a Markov Chain by combining the state and action into a joint state representation.
+**An MDP can be transformed into a Markov Chain by combining the state and action into a joint state representation.**
 
 An MDP defines **The transition probability** becomes:
 
@@ -364,13 +381,13 @@ P(s_{t+1}\mid s_t)
 alone does not fully describe the environment's transition unless we also account for the policy that chooses actions.
 
 
-**There are actually two Markov properties working together:**
+There are actually two Markov properties working together:
 
-Property 1: Environment dynamics
+**Property 1: Environment dynamics**
 \[P(s_{t+1}\mid s_t,a_t,\text{history})=P(s_{t+1}\mid s_t,a_t)
 \]
 
-Property 2: Markov policy
+**Property 2: Markov policy**
 \[\pi(a_{t+1}\mid s_{t+1},\text{history})=\pi(a_{t+1}\mid s_{t+1})\]
 
 Together, they imply that the future trajectory distribution, given the current next state, does not depend on the earlier history.
@@ -1667,7 +1684,7 @@ The value of a state is the expected Q-value of actions selected by the current 
 This means: **The value function&#x20;**\(V_\pi(s_{t})\)**&#x20;is the expected future return when we arrive at state&#x20;**\(s_{t}\)**&#x20;and subsequently follow policy&#x20;**\(\pi\)**.**
 
 
-###### Value fucnction V(s) & Q-function Q(s,a) 
+##### Value fucnction V(s) & Q-function Q(s,a) 
 
 - The fundamental mathematical difference between the state-value function \(V^\pi\) and the action-value function \(Q^\pi\) is **what we condition on** when calculating the expected return.
 
@@ -1684,9 +1701,19 @@ Recall:
 
 When the agent is in state \(s\), it selects an action according to policy \(\pi(a\mid s)\).
 
-We can therefore condition on the action:
+Law of Total Probability (marginalization + chain rule):
 
-\[ V_\pi(s) = \mathbb E_{a\sim\pi(\cdot\mid s)} \left[ \mathbb E_\pi[G_t\mid s_t=s,a_t=a] \right] \]
+\[p(y) = \sum_x p(x,y) = \sum_x p(x)p(y|x)=\mathbb E_{x\sim p(x)} [p(y\mid x)]\]
+
+We can therefore condition on the action:
+The key is to expand the conditional expectation over all possible actions, weighted by their probabilities under policy \(\pi\).
+
+
+
+\[ \begin{aligned} V_\pi(s) &=\mathbb E_\pi[G_t\mid s_t=s] \\ 
+&= \sum_a P(a_t =a| s_t = s)\mathbb E_\pi[G_t\mid s_t=s, a_t=a] \\
+&= \sum_a \pi(a|s) \mathbb E_\pi[G_t\mid s_t=s, a_t=a]  \\
+&=\mathbb E_{a\sim\pi(\cdot\mid s)} \left[ \mathbb E_\pi[G_t\mid s_t=s,a_t=a] \right] \end{aligned}\]
 
 But the inner expectation is exactly the definition of \(Q_\pi(s,a)\).
 
@@ -1697,6 +1724,11 @@ Consequently:
 For discrete actions:
 
 \[ V_\pi(s) = \sum_a\pi(a\mid s)Q_\pi(s,a) \]
+
+
+The important point is that we are marginalizing over the possible actions.
+Given the current state, the agent might choose different actions. We calculate the expected return for each possible action, then take the weighted average according to the policy.
+
 
 This gives us the two fundamental relationships:
 
