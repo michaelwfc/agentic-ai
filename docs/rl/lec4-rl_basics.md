@@ -1845,6 +1845,255 @@ Why do we need all three?
 
 Because the general law of iterated expectations says that we first condition on the intermediate variable \(s_{t+1}\), while retaining the original conditions \(s_t,a_t\).
 
+
+----
+
+##### **Bellman expectation equation for value function**
+
+\[
+\boxed{
+V^\pi(s)
+=
+\mathbb E_{a\sim\pi(\cdot\mid s)}
+\left[
+r(s,a)+
+\gamma\mathbb E_{s'\sim P(\cdot\mid s,a)}
+[V^\pi(s')]
+\right]
+}
+\]
+
+
+Interpretation:
+
+The expected return starting from state \(s\) consists of:
+1. Choosing an action according to policy \(\pi\).
+2. Receiving the immediate reward.
+3. Transitioning to the next state.
+4. Receiving the discounted expected future return from that state.
+
+**The most important connection: Bellman equations are recursive**
+There is a deeper idea behind all these equations.
+
+The original definition of a value function involves the entire future trajectory:
+\[
+V^\pi(s_t)
+=\
+\mathbb E_\pi
+\left[
+r_t+\gamma r_{t+1}
++\gamma^2r_{t+2}+\cdots
+\mid s_t
+\right]
+\]
+
+Suppose we want to estimate \(V^\pi(s_t)\) by interacting with the environment.
+
+One straightforward approach is:
+1. Start at state \(s_t\).
+2. Follow policy \(\pi\).
+3. Collect rewards at every subsequent time step.
+4. Wait until the episode terminates.
+5. Calculate the discounted sum of rewards.
+
+This is called a **Monte Carlo (MC) return estimate**.
+The problem is that we must wait until the episode finishes to know the complete return.
+For long episodes, this can be expensive. For continuing tasks, the episode may never terminate.
+
+
+The Bellman equation transforms this long-horizon expectation into **a one-step recursive relationship**:
+\[
+\boxed{
+V^\pi(s_t)
+=\
+\mathbb E_\pi[
+r_t+\gamma V^\pi(s_{t+1})
+]
+}
+\]
+
+This is powerful because we **no longer need to explicitly calculate the entire future return every time.** We can estimate values using **one-step transitions and bootstrap from current value estimates**.
+
+We don't need to calculate all future rewards explicitly if we already have **an estimate of the expected future return from the next state**.
+
+That is the foundation of TD learning, SARSA, Q-learning, DQN, and many Actor-Critic methods.
+
+
+
+
+###### What is bootstrapping?
+In practice, we don't know the true value function \(V^\pi(s)\). We need to learn it.
+
+Suppose we have a neural network that estimates the value function:
+\[
+V_\phi(s)\approx V^\pi(s)
+\]
+
+Here, \(\phi\) represents the neural network parameters.
+
+When we observe one transition:
+\[
+(s_t,a_t,r_t,s_{t+1})
+\]
+
+we can construct a **one-step target**:
+\[
+\boxed{
+y_t=r_t+\gamma V_\phi(s_{t+1})
+}
+\]
+
+Then train our value network to predict this target:
+\[
+\boxed{
+L(\phi)=
+\left(
+V_\phi(s_t)-y_t
+\right)^2
+}
+\]
+
+We use our **current estimate of the next state's value** to construct **a training target for the current state's value**.
+
+Notice what happened:
+- We observed only one immediate reward \(r_t\).
+- We used our existing estimate \(V_\phi(s_{t+1})\) to represent the future.
+- We used that estimate as a training target for the current state.
+This is called **bootstrapping**: using an existing estimate to update another estimate.
+
+This is the basic idea behind **Temporal Difference (TD) learning**.
+
+
+**1. Identify the two estimates**
+
+There are two estimates involved:
+
+| Expression              | Meaning                                       | Role                         |
+| ----------------------- | --------------------------------------------- | ---------------------------- |
+| \(V_\phi(s_{t+1})\) | Existing estimate of the next state's value   | Used to construct the target |
+| \(V_\phi(s_t)\)      | Current estimate of the current state's value | Updated toward the target    |
+
+So:
+
+- **An existing estimate:** \(V_\phi(s_{t+1})\).
+- **Another estimate:** \(V_\phi(s_t)\).
+
+Both are predictions from the same value function, but they correspond to different states.
+
+
+**2. Numerical example**
+
+Suppose an agent observes this transition:
+
+\[ s_t \xrightarrow{a_t,\ r_t=2} s_{t+1} \]
+
+Assume:
+
+\[ \gamma=0.9 \]
+
+Our current value network predicts:
+
+\[ V_\phi(s_t)=5 \]
+
+\[ V_\phi(s_{t+1})=10 \]
+
+**Step 1. Use the existing estimate to construct the TD target.**
+
+\[ \begin{aligned} y_t &=r_t+\gamma V_\phi(s_{t+1})\\ &=2+0.9(10)\\ &=\boxed{11} \end{aligned} \]
+
+The network currently believes the next state is worth 10. We use that estimate to calculate a target of 11 for the current state.
+
+**Step 2. Update the current estimate.**
+
+Before updating:
+
+\[ V_\phi(s_t)=5 \]
+
+Target:
+
+\[ y_t=11 \]
+
+TD error:
+
+\[ \delta_t=11-5=6 \]
+
+For a simple tabular TD update with learning rate \(\alpha=0.1\):
+
+\[ \begin{aligned} V(s_t) &\leftarrow V(s_t)+\alpha\delta_t\\ &=5+0.1(6)\\ &=\boxed{5.6} \end{aligned} \]
+
+
+**3. Why is this called bootstrapping?**
+
+The interesting part is that the target itself is not entirely based on observed rewards.
+
+\[ \underbrace{y_t}_{\text{TD target}} = \underbrace{r_t}_{\text{observed reward}} + \gamma \underbrace{V_\phi(s_{t+1})}_{\text{estimated future value}} \]
+
+The target contains another estimate produced by our own model.
+
+In other words:
+
+- We use our current knowledge to estimate the future.
+- We use that estimated future to improve our current knowledge.
+- As learning progresses, the estimates can become more accurate.
+
+There is a recursive dependency.
+
+**4. Contrast with Monte Carlo learning**
+
+This makes the distinction between MC and TD especially clear.
+
+**Monte Carlo:**
+
+\[ V(s_t)\leftarrow G_t \]
+
+The target is the actual sampled return:
+
+\[ G_t=r_t+\gamma r_{t+1}+\gamma^2r_{t+2}+\cdots \]
+
+It does not use an existing value estimate to construct the target.
+
+**Temporal Difference:**
+
+\[ V(s_t)\leftarrow r_t+\gamma V_\phi(s_{t+1}) \]
+
+The target uses an existing estimate of the next state's value.
+
+|                                    | Monte Carlo | TD                    |
+| ---------------------------------- | ----------- | --------------------- |
+| Target uses observed rewards       | Yes         | Yes, immediate reward |
+| Target uses estimated future value | No          | Yes                   |
+| Bootstrapping                      | No          | Yes                   |
+
+**5. One subtle but important point**
+
+In the example, I used a tabular update. With a neural network, the situation is slightly more complex.
+
+We have:
+
+\[ V_\phi(s_t)=f_\phi(s_t) \]
+
+\[ V_\phi(s_{t+1})=f_\phi(s_{t+1}) \]
+
+Both predictions share the same parameters \(\phi\).
+
+A typical TD update treats the target as a constant during the gradient update (often using a stop-gradient operation):
+
+\[ L(\phi)= \left[ V_\phi(s_t) - \operatorname{stopgrad} \left(r_t+\gamma V_\phi(s_{t+1})\right) \right]^2 \]
+
+This prevents the gradient from simultaneously moving the target through the next-state prediction in this basic TD formulation.
+
+**The takeaway:**
+
+When we say "using an existing estimate to update another estimate":
+
+- Existing estimate = our current prediction of the next state's future return.
+- Another estimate = our current prediction of the current state's future return.
+
+We use the former to improve the latter.
+
+This is the fundamental mechanism behind TD learning and a major reason RL algorithms can learn without waiting for complete episodes.
+
+
 ----
 
 ##### The Markov property
@@ -1954,7 +2203,25 @@ where:
 
 
 
+Substituting the second equation into the first:
+\[
+\boxed{
+Q^\pi(s,a)
+=\
+r(s,a)+
+\gamma
+\mathbb E_{\substack{s'\sim P(\cdot\mid s,a)\\
+a'\sim\pi(\cdot\mid s')}}
+[Q^\pi(s',a')]
+}
+\]
+
+
 **Interpretation:** **Q-value** =  **Immediate reward + discounted future value**
+
+The expected return of taking action \(a\) in state \(s\) consists of:
+1. Immediate reward \(r(s,a)\).
+2. Discounted expected future return, after transitioning to \(s'\) and choosing the next action according to policy \(\pi\).
 
 \[ Q_\pi(s,a)=r(s,a)+\gamma\mathbb E[V_\pi(s')] \]
 
@@ -2063,21 +2330,68 @@ The Bellman equation is essentially this decomposition written in terms of condi
 
 
 
-##### Bellman expectation vs. Bellman optimality
+
+
+#### 5. **Bellman expectation vs. Bellman optimality**
+
+The distinction is:
+- **Bellman expectation equations**: evaluate a given policy \(\pi\). The next action is selected according to the existing policy \(\pi\).
+- **Bellman optimality equations**: describe the optimal value achievable by choosing the best actions. The next action is selected to maximize the future Q-value.
+
 
 You will encounter two similar-looking equations in RL.
 
-| Equation                                                            | Meaning                                                    |
-| ------------------------------------------------------------------- | ---------------------------------------------------------- |
-| \(Q_\pi(s,a)=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\)            | Bellman expectation equation: evaluate a particular policy |
-| \(Q^*(s,a)=r(s,a)+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')]\) | Bellman optimality equation: evaluate the optimal policy   |
+**A. Bellman optimality equation for Q-function**
 
-The difference is important:
+|Equation| Equation                                                            | Meaning                                                    |
+|------------| ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Bellman expectation equation| \(Q_\pi(s,a)=r(s,a)+\gamma\mathbb E_{s'}[V_\pi(s')]\)            |  evaluate a fixed policy |
+|Bellman optimality equation | \(Q^*(s,a)=r(s,a)+\gamma\mathbb E_{s'}[\max_{a'}Q^*(s',a')]\) | evaluate the optimal policy   |
 
-- **Expectation equation:** The next action is selected according to the existing policy \(\pi\).
-- **Optimality equation:** The next action is selected to maximize the future Q-value.
+
+Why max instead of expectation?
+
+Because the optimal policy chooses the action with the highest expected future return.
+
 
 This distinction is fundamental to understanding the difference between policy evaluation and policy improvement, and eventually Q-learning.
+
+
+**B. Bellman optimality equation for value function**
+
+Similarly:
+\[
+\boxed{
+V^*(s)
+=\
+\max_a
+\left[
+r(s,a)+
+\gamma\mathbb E_{s'\sim P(\cdot\mid s,a)}
+[V^*(s')]
+\right]
+}
+\]
+
+This says:
+
+The optimal value of state \(s\) is the maximum expected return among all possible first actions, assuming optimal behavior afterward.
+
+The relationship between optimal V and Q is:
+\[
+\boxed{
+V^*(s)=\max_a Q^*(s,a)
+}
+\]
+
+This is different from the policy-specific relationship:
+\[
+V^\pi(s)=\mathbb E_{a\sim\pi(\cdot\mid s)}
+[Q^\pi(s,a)]
+\]
+
+
+The two Bellman expectation equations are mathematically equivalent representations of policy evaluation: one uses \(Q^\pi\), and the other uses \(V^\pi\).
 
 
 ----
@@ -2164,7 +2478,7 @@ The most important insight to retain from this lecture is:
 
 ----
 
-#### Value function vs Q function:
+#### **Value function vs Q function**:
 
 
 | Function         | Meaning                                | What is given? |	What is averaged? |
@@ -2172,13 +2486,147 @@ The most important insight to retain from this lecture is:
 | \(V_\pi(s)\)   | How good is this state?                | Current state \(s\) |  Actions selected by policy and future transitions | 
 | \(Q_\pi(s,a)\) | How good is this action in this state? | Current state \(s\) and current action \(a\) |  Future transitions and subsequent actions |
 
-The value function can be expressed in terms of the Q-function:
+**The value function can be expressed in terms of the Q-function:**
 
 \[ \boxed{ V_\pi(s) = \mathbb E_{a\sim\pi(a\mid s)} [Q_\pi(s,a)] } \]
 
+The key idea is:
+The value of a state is the expected return when we follow policy \(\pi\). Since the policy determines which action we take, we can calculate this expectation by averaging the Q-values of all possible actions, weighted by their probabilities under the policy.
+
+
 This equation is extremely important.
 
-The Q-function evaluates a particular action. The V-function averages over the actions that the policy might choose.
+
+- The Q-function evaluates a particular action. 
+- The V-function averages over the actions that the policy might choose.
+
+
+
+Yes. Your intuition is correct: **the relationship between the value function and Q-function follows from the Law of Total Expectation (also called the Law of Iterated Expectations)**, which is closely related to marginalization using the chain rule of probability.
+
+The key idea is:
+
+> The value of a state is the expected return when we follow policy \(\pi\). Since the policy determines which action we take, we can calculate this expectation by averaging the Q-values of all possible actions, weighted by their probabilities under the policy.
+
+Let's derive it step by step.
+
+**1. Start from the definitions**
+
+The state-value function is:
+
+\[ V^\pi(s) = \mathbb E_\pi[G_t\mid s_t=s] \]
+
+It means: the expected return starting from state \(s\), following policy \(\pi\).
+
+The action-value function is:
+
+\[ Q^\pi(s,a) = \mathbb E_\pi[G_t\mid s_t=s,a_t=a] \]
+
+It means: the expected return starting from state \(s\), taking action \(a\) first, and following policy \(\pi\) afterward.
+
+Notice that the only difference is the additional condition \(a_t=a\).
+
+**2. Apply the Law of Total Expectation**
+
+We know that, given the current state \(s_t=s\), the policy determines a probability distribution over possible actions:
+
+\[ a_t\sim\pi(\cdot\mid s_t=s) \]
+
+We can therefore decompose the expectation over returns according to the possible actions:
+
+\[ \boxed{ \mathbb E[G_t\mid s_t=s] = \sum_a P(a_t=a\mid s_t=s) \mathbb E[G_t\mid s_t=s,a_t=a] } \]
+
+This is the conditional form of the Law of Total Expectation.
+
+Now substitute the definitions:
+
+- \(P(a_t=a\mid s_t=s)=\pi(a\mid s)\)
+- \(\mathbb E[G_t\mid s_t=s,a_t=a]=Q^\pi(s,a)\)
+- \(\mathbb E[G_t\mid s_t=s]=V^\pi(s)\)
+
+We obtain:
+
+\[ V^\pi(s) = \sum_a\pi(a\mid s)Q^\pi(s,a) \]
+
+Or, in expectation notation:
+
+\[ \boxed{ V^\pi(s) = \mathbb E_{a\sim\pi(\cdot\mid s)} [Q^\pi(s,a)] } \]
+
+That's the complete derivation.
+
+**3. Understand it through probability marginalization**
+
+You mentioned the Law of Total Probability and marginalization. Let's connect them more explicitly.
+
+Suppose we have a random variable \(G_t\), representing the return, and a random variable \(A_t\), representing the action.
+
+We want to calculate:
+
+\[ \mathbb E[G_t\mid S_t=s] \]
+
+The joint conditional distribution of return and action can be factorized using the probability chain rule:
+
+\[ P(G_t,A_t\mid S_t=s) = P(G_t\mid A_t,S_t=s) P(A_t\mid S_t=s) \]
+
+To obtain the marginal distribution of the return, sum over all possible actions:
+
+\[ P(G_t\mid S_t=s) = \sum_a P(G_t\mid A_t=a,S_t=s) P(A_t=a\mid S_t=s) \]
+
+Then calculate the expectation:
+
+\[ \begin{aligned} V^\pi(s) &= \mathbb E[G_t\mid S_t=s]\\ &= \sum_g gP(G_t=g\mid S_t=s)\\ &= \sum_a\pi(a\mid s) \mathbb E[G_t\mid S_t=s,A_t=a]\\ &= \sum_a\pi(a\mid s)Q^\pi(s,a) \end{aligned} \]
+
+This is exactly the same result, expressed through probability marginalization.
+
+For continuous action spaces, replace the summation with an integral:
+
+\[ V^\pi(s) = \int_{\mathcal A} \pi(a\mid s)Q^\pi(s,a)\,da \]
+
+**4. Numerical example**
+
+Suppose an agent is in state \(s\), and its policy can choose three actions:
+
+| Action  | Policy probability | Q-value |
+| ------- | ------------------ | ------- |
+| Left    | 0.2                | 3       |
+| Right   | 0.5                | 10      |
+| Forward | 0.3                | 5       |
+
+The state-value function is:
+
+\[ \begin{aligned} V^\pi(s) &= 0.2\times3+ 0.5\times10+ 0.3\times5\\ &=0.6+5+1.5\\ &=\boxed{7.1} \end{aligned} \]
+
+Interpretation: 7.1 is the expected return under this policy, not necessarily the return from any one action.
+
+**5. Important conceptual distinction**
+
+This relationship reveals something fundamental about the two functions:
+
+**Q-function: evaluates individual actions**
+
+\[ Q^\pi(s,a) \]
+
+How good is it to take action \(a\) in state \(s\), then follow policy \(\pi\)?
+
+**Value function: evaluates the policy's behavior in a state**
+
+\[ V^\pi(s)=\sum_a\pi(a\mid s)Q^\pi(s,a) \]
+
+How good is it to start in state \(s\) and let policy \(\pi\) choose actions?
+
+This also explains why the value function depends on the policy. Change the action probabilities, and the weighted average of Q-values changes—even if the environment and the Q-values being evaluated remain fixed.
+
+One useful connection to remember for your next lectures:
+
+- **Value-based methods**, such as DQN, estimate \(Q(s,a)\) to select good actions.
+- **Actor-Critic methods** often use an actor to represent \(\pi(a\mid s)\) and a critic to estimate \(V^\pi(s)\) or \(Q^\pi(s,a)\).
+
+The relationship between \(V\) and \(Q\) is therefore not an arbitrary definition. It is a direct consequence of probability theory: **condition on the action, calculate the conditional expectation, then average over the action distribution.**
+
+
+
+
+
 
 
 ### Using Q-functions and value functions

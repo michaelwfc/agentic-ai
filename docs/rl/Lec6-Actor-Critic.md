@@ -529,7 +529,9 @@ Can we estimate returns without waiting for the entire episode?
 This leads to bootstrapping.
 
 
-## 8. Bootstrapping and Bellman equations
+## 8.  Temporal Difference learning(TD,bootstrapping) 
+
+### **Bellman equations and Bootstrapping**
 
 The fundamental idea is:
 
@@ -539,13 +541,30 @@ Start with the **Bellman equation**:
 
 \[ \boxed{ V^\pi(s) = \mathbb E_{a\sim\pi,s'\sim P} \left[ r(s,a)+\gamma V^\pi(s') \right] } \]
 
-For the action-value function:
-
-\[ Q^\pi(s,a) = \mathbb E \left[ r(s,a)+\gamma V^\pi(s') \mid s,a \right] \]
+It is an exact identity for the true value function under the usual MDP and policy assumptions.
 
 This means:
 
 \[ \text{Expected total return} = \text{Immediate reward} + \text{Discounted future return} \]
+
+
+But in practice, we use:
+\[
+V_\phi(s_t)
+\approx
+r_t+\gamma V_\phi(s_{t+1})
+\]
+
+This is an approximation because:
+1. \(V_\phi\) is not necessarily the true value function.
+2. We usually observe one sampled transition rather than the full expectation.
+3. The neural network may not be able to represent the exact value function.
+
+For the action-value function:
+
+\[ Q^\pi(s,a) = \mathbb E \left[ r(s,a)+\gamma V^\pi(s') \mid s,a \right] \]
+
+
 
 We can therefore construct a **training target**:
 
@@ -592,7 +611,7 @@ y_t=r_t+\gamma\hat V_\phi^\pi(s_{t+1})
 }
 \]
 
-This is the one-step TD training target.
+This is the **one-step TD training target**.
 
 
 Notice what happened:
@@ -617,7 +636,7 @@ That is why bootstrapping makes value-function learning possible without waiting
 
 ----
 
-### **Semi-gradient TD update**
+### Semi-gradient TD update
 
 It is a form of bootstrapping, but there is an important implementation detail.
 
@@ -1006,7 +1025,17 @@ The correct answer is B. Understanding why is the key to understanding semi-grad
 
 ----
 
-### 8.1 Monte Carlo vs. bootstrapping
+### Monte Carlo vs. Temporal Difference learning
+
+**Mental model:**
+- Monte Carlo: "I'll wait until the journey finishes, then calculate how much reward I actually accumulated."
+- Temporal Difference: "I'll observe the next step, use what I currently believe about the future, and update my estimate immediately."
+
+The second approach is possible because Bellman equations express a long-term expected return as a recursive relationship between the current state and the next state.
+
+That is why Bellman equations are so central to RL: they turn long-horizon return estimation into a sequence of local learning updates.
+
+
 
 **Monte Carlo target**
 
@@ -1045,13 +1074,15 @@ Disadvantages:
 
 | Property                  | Monte Carlo               | One-step TD                     |
 | ------------------------- | ------------------------- | ------------------------------- |
-| Target                    | Actual cumulative rewards | Reward + predicted future value |
+| Target                    | Complete observed return, Actual cumulative rewards | One-step reward + estimated next value |
+|Target equation|  \(G_t=\sum_{k=t}^T\gamma^{k-t}r_k\)| \(r_t+\gamma V_\phi(s_{t+1})\)|
 | Complete episode required | Usually yes               | No                              |
+| Requires episode termination? |	Usually yes	          |  No  |
 | Actual rewards used       | Entire future trajectory  | One immediate reward            |
-| Learning                  | After collecting returns  | Can update every transition     |
+| Learning timing            | After collecting returns/episode  | After each transition, Can update every transition     |
 | Bootstrapping             | No                        | Yes                             |
 | Variance                  | Generally Higher          | Usually lower                   |
-| Bias                      | Unbiased return target    | Depends on critic accuracy      |
+| Bias                      | Unbiased return target under policy sampling   | Target can be biased by value approximation, Depends on critic accuracy      |
 
 
 This is the classic bias-variance trade-off in reinforcement learning.
@@ -2288,6 +2319,11 @@ The parameter \(\lambda\) controls the bias-variance trade-off:
 ----
 
 #### **\(\delta_{t+l}\): one-step Temporal-Difference (TD) error** 
+
+The difference between the target and the current estimate is called the TD error.
+
+\[ \boxed{ \delta_{t+l} = r_{t+l} +\gamma\hat V_\phi(s_{t+l+1}) -\hat V_\phi(s_{t+l}) } \]
+
 \(\delta_{t+l}\) is the **one-step Temporal-Difference (TD) error at time step&#x20;**\(t+l\).
 
 It measures the difference between:
@@ -2295,9 +2331,6 @@ It measures the difference between:
 - The actual reward received plus the critic's estimated value of the next state.
 - The critic's estimated value of the current state.
 
-Its definition is:
-
-\[ \boxed{ \delta_{t+l} = r_{t+l} +\gamma\hat V_\phi(s_{t+l+1}) -\hat V_\phi(s_{t+l}) } \]
 
 Let's break it down.
 
